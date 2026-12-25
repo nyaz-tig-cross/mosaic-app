@@ -10,6 +10,8 @@
   body { margin: 0; font-family: system-ui, "Hiragino Sans", "Noto Sans JP", sans-serif; background: #f3f4f8; color: #222; line-height: 1.5; }
   header { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; padding: 10px 16px; background: #fff; border-bottom: 1px solid #ddd; }
   h1 { font-size: 1.15rem; margin: 0; margin-right: auto; }
+  #home { border: 0; padding: 0; background: none; font-weight: inherit; }
+  #home:hover { color: #1463d8; text-decoration: underline; }
   h2 { font-size: 1rem; margin: 0 0 8px; }
   button, select, input[type=number] { font: inherit; }
   button { padding: 6px 14px; border: 1px solid #c3c7d1; border-radius: 6px; background: #fff; color: #222; cursor: pointer; }
@@ -61,7 +63,7 @@
 <body>
 
 <header>
-  <h1>🖼️ 画像デジタル化チェンジャー</h1>
+  <h1><button id="home" title="トップページに戻る">🖼️ 画像デジタル化チェンジャー</button></h1>
   <div class="row" id="toolbar" hidden>
     <button id="open">📁 画像を開く</button>
     <button id="compare" aria-pressed="false">↔ 元の画像と比較</button>
@@ -475,10 +477,24 @@ $('#compare').onclick = () => {
   $('#compare').setAttribute('aria-pressed', show);
   fit();
 };
-$('#reset').onclick = () => {
+function resetSettings() {
   $('#block').value = 1; $('#bits').value = 8; $('#gray').checked = false; $('#method').value = 'center'; $('#inch').value = 6;
   channel = 'all'; pinned = null; press($$('[data-ch]'), $('[data-ch=all]'));
   render();
+}
+$('#reset').onclick = resetSettings;
+
+// タイトルを押すと、設定を戻して最初の画面へ
+$('#home').onclick = () => {
+  resetSettings();
+  original = quantized = lastPos = null;
+  $('#before').hidden = true;
+  $('#compare').setAttribute('aria-pressed', false);
+  press($$('[data-tab]'), $('[data-tab=res]'));
+  $$('[data-panel]').forEach(p => p.hidden = p.dataset.panel !== 'res');
+  $('#work').hidden = $('#toolbar').hidden = true;
+  $('#start').hidden = false;
+  scrollTo(0, 0);
 };
 $('#download').onclick = () => {
   const { block, bits, gray } = settings();
