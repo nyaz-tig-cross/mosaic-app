@@ -1,551 +1,504 @@
 <!DOCTYPE html>
 <html lang="ja">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>画像デジタル化チェンジャー (情報I) - ppi対応版</title>
-    <style>
-        /* CSSは前回のものをすべて踏襲しています */
-        body {
-            font-family: sans-serif;
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            padding: 20px;
-            background-color: #f4f4f9;
-        }
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>画像デジタル化チェンジャー（情報Ⅰ）</title>
+<style>
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body { margin: 0; font-family: system-ui, "Hiragino Sans", "Noto Sans JP", sans-serif; background: #f3f4f8; color: #222; line-height: 1.5; }
+  header { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; padding: 10px 16px; background: #fff; border-bottom: 1px solid #ddd; }
+  h1 { font-size: 1.15rem; margin: 0; margin-right: auto; }
+  h2 { font-size: 1rem; margin: 0 0 8px; }
+  button, select, input[type=number] { font: inherit; }
+  button { padding: 6px 14px; border: 1px solid #c3c7d1; border-radius: 6px; background: #fff; color: #222; cursor: pointer; }
+  button:hover { background: #eef4ff; }
+  button[aria-pressed=true] { background: #1463d8; border-color: #1463d8; color: #fff; }
+  input[type=range] { width: 100%; height: 32px; accent-color: #1463d8; }
+  input[type=number] { width: 5em; padding: 2px 6px; }
+  .row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+  .card { background: #fff; border: 1px solid #ddd; border-radius: 8px; padding: 12px; margin-bottom: 12px; }
+  .note { font-size: .82rem; color: #666; margin: 6px 0 0; }
+  .big { font-size: 1.25rem; font-weight: bold; }
 
-        h1, h2 {
-            color: #333;
-        }
+  #start { max-width: 640px; margin: 24px auto; padding: 0 16px; }
+  #drop { display: block; border: 2px dashed #9aa3b5; border-radius: 12px; background: #fff; padding: 48px 16px; text-align: center; cursor: pointer; margin-bottom: 16px; }
+  body.dragging #drop, body.dragging #stage { outline: 4px solid #1463d8; }
 
-        /* ドロップエリア */
-        #drop-area {
-            width: 80vw;
-            max-width: 600px;
-            height: 250px;
-            border: 2px dashed #ccc;
-            border-radius: 10px;
-            display: flex;
-            flex-direction: column;
-            justify-content: center;
-            align-items: center;
-            margin-bottom: 20px;
-            font-size: 1.2em;
-            color: #888;
-            background-color: #fff;
-            transition: background-color 0.3s, border-color 0.3s;
-            text-align: center;
-            gap: 10px;
-        }
-        #drop-area.highlight {
-            background-color: #e6f7ff;
-            border-color: #007bff;
-        }
-        #drop-area .icon {
-            font-size: 3em;
-            color: #aaa;
-        }
+  main { display: grid; grid-template-columns: minmax(0, 1fr) 360px; grid-template-areas: "stage side" "inspect side"; grid-template-rows: auto 1fr; column-gap: 12px; padding: 12px; align-items: start; }
+  #stage { grid-area: stage; }
+  aside { grid-area: side; }
+  #inspector { grid-area: inspect; }
+  #views { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
+  figure { margin: 0; flex: 1 1 0; min-width: 0; text-align: center; }
+  figcaption { font-size: .85rem; color: #555; }
+  canvas.photo { display: block; margin: 0 auto; image-rendering: pixelated; }
+  #output { cursor: crosshair; }
 
-        /* コントロールコンテナ */
-        #controls-container {
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            width: 80vw;
-            max-width: 600px;
-            gap: 20px;
-        }
+  .tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; margin-bottom: 8px; }
+  .tabs button { padding: 8px 4px; }
+  table { width: 100%; border-collapse: collapse; font-size: .9rem; font-variant-numeric: tabular-nums; }
+  th, td { border-bottom: 1px solid #eee; padding: 4px; text-align: right; }
+  th:first-child, td:first-child { text-align: left; }
 
-        /* 各コントロールセクション */
-        .control-section {
-            width: 100%;
-            padding: 10px 15px;
-            border: 1px solid #ddd;
-            border-radius: 5px;
-            background-color: #fff;
-            box-shadow: 0 2px 5px rgba(0,0,0,0.05);
-        }
-        .control-section label {
-            display: block;
-            margin-bottom: 5px;
-            font-weight: bold;
-            color: #555;
-        }
-        .control-section input[type="range"] {
-            width: 100%;
-            margin-top: 5px;
-            -webkit-appearance: none;
-            height: 8px;
-            background: #d3d3d3;
-            outline: none;
-            opacity: 0.7;
-            transition: opacity .2s;
-        }
-        .control-section input[type="range"]:hover {
-            opacity: 1;
-        }
-        .control-section input[type="range"]::-webkit-slider-thumb {
-            -webkit-appearance: none;
-            appearance: none;
-            width: 20px;
-            height: 20px;
-            border-radius: 50%;
-            background: #007bff;
-            cursor: pointer;
-        }
-        .control-section input[type="range"]::-moz-range-thumb {
-            width: 20px;
-            height: 20px;
-            border-radius: 50%;
-            background: #007bff;
-            cursor: pointer;
-        }
-        
-        /* パラメータ数値表示（ppi対応） */
-        .resolution-display-group {
-            display: flex;
-            flex-direction: column;
-            align-items: flex-end;
-            margin-top: 5px;
-        }
-        .resolution-display-group .value-display {
-            font-size: 1.2em;
-            font-weight: bold;
-            color: #333;
-            line-height: 1.2;
-        }
-        .control-section .value-display {
-            display: block;
-            text-align: right;
-            font-size: 1.2em;
-            font-weight: bold;
-            color: #333;
-            margin-top: 5px;
-        }
+  .bar { display: flex; height: 28px; border: 1px solid #ccc; margin-top: 4px; }
+  .bar i { flex: 1; }
+  #mixer { display: block; width: 100%; max-width: 280px; margin: 8px auto; border-radius: 8px; }
+  .mix-row { display: grid; grid-template-columns: 5.5em 1fr 2.5em; align-items: center; gap: 6px; }
 
-        /* グレースケールスイッチ (変更なし) */
-        .switch {
-            position: relative;
-            display: inline-block;
-            width: 40px;
-            height: 24px;
-        }
-        .switch input {
-            opacity: 0;
-            width: 0;
-            height: 0;
-        }
-        .slider {
-            position: absolute;
-            cursor: pointer;
-            top: 0;
-            left: 0;
-            right: 0;
-            bottom: 0;
-            background-color: #ccc;
-            -webkit-transition: .4s;
-            transition: .4s;
-            border-radius: 24px;
-        }
-        .slider:before {
-            position: absolute;
-            content: "";
-            height: 16px;
-            width: 16px;
-            left: 4px;
-            bottom: 4px;
-            background-color: white;
-            -webkit-transition: .4s;
-            transition: .4s;
-            border-radius: 50%;
-        }
-        input:checked + .slider {
-            background-color: #2196F3;
-        }
-        input:focus + .slider {
-            box-shadow: 0 0 1px #2196F3;
-        }
-        input:checked + .slider:before {
-            -webkit-transform: translateX(16px);
-            -ms-transform: translateX(16px);
-            transform: translateX(16px);
-        }
-        .switch-container {
-            display: flex;
-            align-items: center;
-            gap: 10px;
-            margin-top: 10px;
-        }
+  #inspect { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+  #zoom { width: 135px; height: 135px; image-rendering: pixelated; border: 1px solid #ccc; }
+  #pixel-info { font-variant-numeric: tabular-nums; }
+  .swatch { display: inline-block; width: 1em; height: 1em; border: 1px solid #999; vertical-align: -2px; margin-right: 6px; }
 
-        #image-canvas {
-            border: 1px solid #ddd;
-            max-width: 100%;
-            height: auto;
-            display: block;
-            cursor: crosshair;
-        }
-
-        /* 虫眼鏡ポップアップ (変更なし) */
-        #magnifier {
-            position: absolute;
-            border: 2px solid #007bff;
-            border-radius: 5px;
-            overflow: hidden;
-            pointer-events: none;
-            z-index: 1000;
-            display: none;
-            background-color: rgba(255, 255, 255, 0.95);
-            box-shadow: 0 0 10px rgba(0,0,0,0.2);
-            font-family: monospace;
-            padding: 5px;
-        }
-        #magnifier .magnified-canvas {
-            border-bottom: 1px solid #eee;
-            margin-bottom: 5px;
-            display: block;
-        }
-        #magnifier p {
-            margin: 0;
-            padding: 2px 0;
-            color: #333;
-            font-size: 1.0em;
-        }
-        #magnifier #mag-coords,
-        #magnifier #mag-rgb,
-        #magnifier #mag-hex {
-            font-size: 1.1em;
-            font-weight: bold;
-            color: #007bff;
-        }
-        #magnifier .color-box {
-            display: inline-block;
-            width: 15px;
-            height: 15px;
-            border: 1px solid #ccc;
-            vertical-align: middle;
-            margin-right: 5px;
-        }
-
-        /* ボタンコンテナ (変更なし) */
-        #button-container {
-            width: 100%;
-            display: flex;
-            justify-content: space-between;
-            gap: 10px;
-            margin-top: 20px;
-        }
-
-        /* ボタンのスタイル (変更なし) */
-        .app-button {
-            padding: 10px 15px;
-            border: none;
-            border-radius: 5px;
-            cursor: pointer;
-            font-weight: bold;
-            transition: background-color 0.2s;
-            flex-grow: 1;
-        }
-
-        #reset-button {
-            background-color: #ff6347;
-            color: white;
-        }
-        #reset-button:hover {
-            background-color: #e55337;
-        }
-
-        #download-button {
-            background-color: #28a745;
-            color: white;
-        }
-        #download-button:hover {
-            background-color: #218838;
-        }
-    </style>
+  @media (max-width: 860px) {
+    main { grid-template-columns: minmax(0, 1fr); grid-template-areas: "stage" "side" "inspect"; grid-template-rows: none; }
+    #stage { position: sticky; top: 0; z-index: 1; }
+  }
+</style>
 </head>
 <body>
 
-    <h1>🖼️ 画像デジタル化チェンジャー</h1>
-    <p>画像ファイルを下の枠にドラッグ＆ドロップしてください。</p>
+<header>
+  <h1>🖼️ 画像デジタル化チェンジャー</h1>
+  <div class="row" id="toolbar" hidden>
+    <button id="open">📁 画像を開く</button>
+    <button id="compare" aria-pressed="false">↔ 元の画像と比較</button>
+    <button id="reset">🔄 設定を戻す</button>
+    <button id="download">💾 保存</button>
+  </div>
+  <input type="file" id="file" accept="image/*" hidden>
+</header>
 
-    <div id="drop-area">
-        <span class="icon">📁</span>
-        ここに画像をドロップ
+<section id="start">
+  <label id="drop" for="file">
+    <span class="big">ここに画像をドロップ</span><br>
+    またはクリック（タップ）して選択
+  </label>
+  <div class="card">
+    <h2>用意されている画像で試す</h2>
+    <div class="row">
+      <button data-sample="rgb">RGBグラデーション</button>
+      <button data-sample="gray">白黒グラデーション</button>
+      <button data-sample="shapes">図形と文字</button>
+    </div>
+  </div>
+</section>
+
+<main id="work" hidden>
+    <div class="card" id="stage">
+      <div id="views">
+        <figure id="before" hidden><canvas id="source" class="photo"></canvas><figcaption>元の画像</figcaption></figure>
+        <figure><canvas id="output" class="photo"></canvas><figcaption id="caption">加工後</figcaption></figure>
+      </div>
+    </div>
+    <div class="card" id="inspector">
+      <h2>🔍 画素を調べる</h2>
+      <div id="inspect">
+        <canvas id="zoom" width="135" height="135"></canvas>
+        <div id="pixel-info">画像の上にマウスを置くか、タップしてください。<br>クリックすると固定できます。</div>
+      </div>
     </div>
 
-    <div id="controls-container" style="display:none;">
-        
-        <canvas id="image-canvas"></canvas>
-
-        <div class="control-section">
-            <label for="resolution-slider">標本化（モザイクサイズ）:</label>
-            <input type="range" id="resolution-slider" min="1" max="100" value="1" step="1">
-            
-            <div id="resolution-display-group" class="resolution-display-group">
-                <span id="resolution-value-pixel" class="value-display">1ピクセル / 1ドット</span>
-                <span id="resolution-value-ppi" class="value-display">約 0 ppi</span>
-            </div>
-        </div>
-
-        
-        <div class="control-section">
-            <label for="color-bit-slider">量子化（色深度）:</label>
-            <input type="range" id="color-bit-slider" min="1" max="8" value="8" step="1">
-            <span id="color-bit-value-display" class="value-display">8 bit (RGB 256階調)</span>
-
-            <div class="switch-container">
-                <label for="grayscale-switch">グレースケール:</label>
-                <label class="switch">
-                    <input type="checkbox" id="grayscale-switch">
-                    <span class="slider round"></span>
-                </label>
-            </div>
-        </div>
-
-        <div id="button-container">
-            <button id="reset-button" class="app-button">🔄 リセット</button>
-            <button id="download-button" class="app-button">💾 ダウンロード</button>
-        </div>
+  <aside>
+    <div class="tabs">
+      <button data-tab="res" aria-pressed="true">解像度</button>
+      <button data-tab="tone" aria-pressed="false">階調</button>
+      <button data-tab="color" aria-pressed="false">RGB・CMY</button>
     </div>
 
-    
-    <div id="magnifier">
-        <canvas class="magnified-canvas" width="60" height="60"></canvas>
-        <p>座標: <span id="mag-coords"></span></p>
-        <p>色: <span class="color-box" id="mag-color-box"></span> <span id="mag-rgb"></span> (<span id="mag-hex"></span>)</p>
+    <div data-panel="res">
+      <div class="card">
+        <h2>標本化（画像を区切る）</h2>
+        <div class="big" id="block-label"></div>
+        <input type="range" id="block" min="1" max="100" value="1" aria-label="まとめる画素の大きさ">
+        <div class="row">
+          代表色の決め方
+          <select id="method">
+            <option value="center">中央の1点</option>
+            <option value="average">区画の平均</option>
+          </select>
+        </div>
+      </div>
+      <div class="card">
+        <h2>印刷したときの細かさ</h2>
+        <div class="row">横幅 <input type="number" id="inch" min="0.5" max="100" step="0.5" value="6"> インチで印刷すると</div>
+        <div class="big" id="ppi"></div>
+        <p class="note">ppi＝1インチ（2.54cm）に並ぶ画素の数。横の画素数 ÷ 印刷する横幅で求めます。</p>
+      </div>
     </div>
 
-    <script>
-        const dropArea = document.getElementById('drop-area');
-        const controlsContainer = document.getElementById('controls-container');
-        const canvas = document.getElementById('image-canvas');
-        const ctx = canvas.getContext('2d', { willReadFrequently: true });
-        const resolutionSlider = document.getElementById('resolution-slider');
-        const resolutionValuePixel = document.getElementById('resolution-value-pixel');
-        const resolutionValuePpi = document.getElementById('resolution-value-ppi');
+    <div data-panel="tone" hidden>
+      <div class="card">
+        <h2>量子化（明るさを段階に分ける）</h2>
+        <div class="big" id="bits-label"></div>
+        <input type="range" id="bits" min="1" max="8" value="8" aria-label="1色あたりのビット数">
+        <label class="row"><input type="checkbox" id="gray"> グレースケール（白黒）にする</label>
+      </div>
+      <div class="card">
+        <h2>使える明るさの段階</h2>
+        <div id="bars"></div>
+        <div id="colors" class="big"></div>
+      </div>
+    </div>
 
-        const colorBitSlider = document.getElementById('color-bit-slider');
-        const colorBitValueDisplay = document.getElementById('color-bit-value-display');
-        const grayscaleSwitch = document.getElementById('grayscale-switch');
-        
-        const magnifier = document.getElementById('magnifier');
-        const magnifiedCanvas = magnifier.querySelector('.magnified-canvas');
-        const magCtx = magnifiedCanvas.getContext('2d', { willReadFrequently: true });
-        const magCoords = document.getElementById('mag-coords');
-        const magColorBox = document.getElementById('mag-color-box');
-        const magRgb = document.getElementById('mag-rgb');
-        const magHex = document.getElementById('mag-hex');
-        const resetButton = document.getElementById('reset-button');
-        const downloadButton = document.getElementById('download-button');
+    <div data-panel="color" hidden>
+      <div class="card">
+        <h2>画像を色の成分に分ける</h2>
+        <div class="row" id="channels">
+          <button data-ch="all" aria-pressed="true">すべて</button>
+          <button data-ch="r" aria-pressed="false">R 赤</button>
+          <button data-ch="g" aria-pressed="false">G 緑</button>
+          <button data-ch="b" aria-pressed="false">B 青</button>
+          <button data-ch="c" aria-pressed="false">C シアン</button>
+          <button data-ch="m" aria-pressed="false">M マゼンタ</button>
+          <button data-ch="y" aria-pressed="false">Y イエロー</button>
+        </div>
+        <p class="note">CMYは C=255−R、M=255−G、Y=255−B の理論値です。実際の印刷では黒（K）も使います。</p>
+      </div>
+      <div class="card">
+        <h2>色を混ぜる</h2>
+        <div class="row" id="mix-modes">
+          <button data-mix="add" aria-pressed="true">光の三原色（加法混色）</button>
+          <button data-mix="sub" aria-pressed="false">色の三原色（減法混色）</button>
+        </div>
+        <canvas id="mixer" width="560" height="520"></canvas>
+        <div id="mix-sliders"></div>
+        <div id="mix-result" class="big"></div>
+      </div>
+    </div>
 
+    <div class="card">
+      <h2>データ量（圧縮しない場合）</h2>
+      <table>
+        <thead><tr><th></th><th>元の画像</th><th>加工後</th></tr></thead>
+        <tbody id="stats"></tbody>
+      </table>
+      <p class="note">横の画素数 × 縦の画素数 × 1画素のビット数 ÷ 8 ＝ バイト数。1KB＝1024B。</p>
+    </div>
+  </aside>
+</main>
 
-        let originalImage = null;
-        let currentImageData = null;
-        
-        const ASSUMED_PRINT_WIDTH_INCH = 6; 
+<script>
+const $ = (s) => document.querySelector(s);
+const $$ = (s) => document.querySelectorAll(s);
+const source = $('#source'), output = $('#output'), zoom = $('#zoom');
+const sctx = source.getContext('2d', { willReadFrequently: true });
+const octx = output.getContext('2d', { willReadFrequently: true });
+const zctx = zoom.getContext('2d');
 
-        // -----------------------------------------------------------
-        // 1. ドラッグ＆ドロップの処理 (復元された部分)
-        // -----------------------------------------------------------
+let original = null;   // 元画像の画素
+let quantized = null;  // 標本化・量子化後の画素（成分分解の前）
+let channel = 'all';
+let pinned = null;
+let lastPos = null;    // 最後に調べた画素
+let queued = false;
 
-        // デフォルトのブラウザ動作を停止
-        ['dragenter', 'dragover', 'dragleave', 'drop'].forEach(eventName => {
-            dropArea.addEventListener(eventName, preventDefaults, false);
-        });
+// ---------- 画像の読み込み ----------
+function setImage(drawable, width, height) {
+  source.width = output.width = width;
+  source.height = output.height = height;
+  sctx.fillStyle = '#fff';               // 透明部分は白として扱う
+  sctx.fillRect(0, 0, width, height);
+  sctx.drawImage(drawable, 0, 0);
+  original = sctx.getImageData(0, 0, width, height);
+  pinned = lastPos = null;
+  $('#pixel-info').innerHTML = '画像の上にマウスを置くか、タップしてください。<br>クリックすると固定できます。';
+  zctx.clearRect(0, 0, 135, 135);
+  $('#start').hidden = true;
+  $('#work').hidden = false;
+  $('#toolbar').hidden = false;
+  render();
+  fit();
+}
 
-        // ハイライトの表示/削除
-        ['dragenter', 'dragover'].forEach(eventName => {
-            dropArea.addEventListener(eventName, () => dropArea.classList.add('highlight'), false);
-        });
-        ['dragleave', 'drop'].forEach(eventName => {
-            dropArea.addEventListener(eventName, () => dropArea.classList.remove('highlight'), false);
-        });
+function loadFile(file) {
+  if (!file) return;
+  const url = URL.createObjectURL(file);
+  const img = new Image();
+  img.onload = () => { setImage(img, img.naturalWidth, img.naturalHeight); URL.revokeObjectURL(url); };
+  img.onerror = () => { alert('この画像は読み込めませんでした。PNGやJPEGの画像を選んでください。'); URL.revokeObjectURL(url); };
+  img.src = url;
+}
 
-        // ファイルドロップ時の処理
-        dropArea.addEventListener('drop', handleDrop, false);
+function makeSample(kind) {
+  const c = document.createElement('canvas');
+  c.width = 1920; c.height = 1080;
+  const g = c.getContext('2d');
+  if (kind === 'rgb' || kind === 'gray') {
+    // 階調の境目がきれいに見えるように、1画素ずつ計算して作る
+    const img = g.createImageData(c.width, c.height);
+    for (let y = 0, p = 0; y < c.height; y++) {
+      const t = y / (c.height - 1) * 2;   // 0:赤 → 1:緑 → 2:青
+      const hue = [Math.max(0, 1 - t), 1 - Math.abs(t - 1), Math.max(0, t - 1)];
+      for (let x = 0; x < c.width; x++, p += 4) {
+        const u = x / (c.width - 1);
+        for (let i = 0; i < 3; i++) img.data[p + i] = Math.round(255 * (kind === 'gray' ? u : hue[i] * (1 - u)));
+        img.data[p + 3] = 255;
+      }
+    }
+    g.putImageData(img, 0, 0);
+  } else {
+    g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height);
+    [['#e53935', 420], ['#43a047', 960], ['#1e88e5', 1500]].forEach(([col, x]) => {
+      g.fillStyle = col; g.beginPath(); g.arc(x, 380, 240, 0, Math.PI * 2); g.fill();
+    });
+    g.fillStyle = '#111'; g.textAlign = 'center';
+    g.font = 'bold 150px sans-serif'; g.fillText('情報Ⅰ 画像のデジタル化', 960, 800);
+    g.font = '48px sans-serif'; g.fillText('小さな文字はどこまで読めるでしょうか？ ABCDEFG 0123456789', 960, 900);
+    for (let x = 200, w = 1; x < 1720; x += w * 2 + 2, w = 1 + Math.floor((x - 200) / 200)) g.fillRect(x, 950, w, 90);
+  }
+  setImage(c, c.width, c.height);
+}
 
-        function preventDefaults(e) {
-            e.preventDefault();
-            e.stopPropagation();
+// ---------- 加工 ----------
+function settings() {
+  return { block: +$('#block').value, bits: +$('#bits').value, gray: $('#gray').checked, method: $('#method').value };
+}
+
+// v(0〜255)を levels 段階に分け、両端が0と255になる値に置き換える
+function quantTable(bits) {
+  const levels = 1 << bits;
+  return Uint8ClampedArray.from({ length: 256 }, (_, v) => Math.round(Math.floor(v * levels / 256) * 255 / (levels - 1)));
+}
+
+function render() {
+  if (!original) return;
+  const { block, bits, gray, method } = settings();
+  const { width: w, height: h, data: src } = original;
+  const out = new ImageData(w, h);
+  const d = out.data;
+  const table = quantTable(bits);
+  for (let y = 0; y < h; y += block) {
+    for (let x = 0; x < w; x += block) {
+      const x2 = Math.min(x + block, w), y2 = Math.min(y + block, h);
+      let r, g, b;
+      if (method === 'average' && block > 1) {
+        r = g = b = 0;
+        for (let j = y; j < y2; j++) for (let i = x; i < x2; i++) {
+          const p = (j * w + i) * 4;
+          r += src[p]; g += src[p + 1]; b += src[p + 2];
         }
+        const n = (x2 - x) * (y2 - y);
+        r = Math.round(r / n); g = Math.round(g / n); b = Math.round(b / n);
+      } else {
+        const p = (((y + y2) >> 1) * w + ((x + x2) >> 1)) * 4;
+        r = src[p]; g = src[p + 1]; b = src[p + 2];
+      }
+      if (gray) r = g = b = Math.round(0.299 * r + 0.587 * g + 0.114 * b);
+      r = table[r]; g = table[g]; b = table[b];
+      for (let j = y; j < y2; j++) for (let i = x; i < x2; i++) {
+        const p = (j * w + i) * 4;
+        d[p] = r; d[p + 1] = g; d[p + 2] = b; d[p + 3] = 255;
+      }
+    }
+  }
+  quantized = out;
+  drawOutput();
+  updateText();
+  if (lastPos) inspect(lastPos.x, lastPos.y);
+}
 
-        function handleDrop(e) {
-            const dt = e.dataTransfer;
-            const files = dt.files;
-            if (files.length > 0) {
-                handleFile(files[0]);
-            }
-        }
-        
-        function handleFile(file) {
-            const reader = new FileReader();
-            reader.onload = function(event) {
-                const img = new Image();
-                img.onload = function() {
-                    originalImage = img;
-                    canvas.width = img.width;
-                    canvas.height = img.height;
+function drawOutput() {
+  let img = quantized;
+  if (channel !== 'all') {
+    img = new ImageData(new Uint8ClampedArray(quantized.data), quantized.width, quantized.height);
+    const d = img.data;
+    const k = { r: 0, g: 1, b: 2, c: 0, m: 1, y: 2 }[channel];
+    const cmy = 'cmy'.includes(channel);
+    for (let p = 0; p < d.length; p += 4) {
+      // RGB成分：他の光を消す（黒）。CMY成分：他のインクを使わない（白）
+      for (let i = 0; i < 3; i++) if (i !== k) d[p + i] = cmy ? 255 : 0;
+    }
+  }
+  octx.putImageData(img, 0, 0);
+  $('#caption').textContent = channel === 'all' ? '加工後' : `加工後（${channel.toUpperCase()}成分のみ）`;
+}
 
-                    applyFilters(); 
-                    
-                    dropArea.style.display = 'none';
-                    controlsContainer.style.display = 'flex';
-                };
-                img.src = event.target.result;
-            };
-            reader.readAsDataURL(file);
-        }
+// ---------- 数値の表示 ----------
+const num = (n) => n.toLocaleString('ja-JP');
+function bytes(bitsTotal) {
+  const b = Math.ceil(bitsTotal / 8);
+  if (b < 1024) return `${num(b)} B`;
+  if (b < 1024 ** 2) return `${(b / 1024).toFixed(1)} KB`;
+  return `${(b / 1024 ** 2).toFixed(2)} MB`;
+}
 
-        // -----------------------------------------------------------
-        // 2. フィルター適用処理 (ppi計算ロジックは維持)
-        // -----------------------------------------------------------
-        function applyFilters() {
-            if (!originalImage) return;
+function updateText() {
+  const { block, bits, gray } = settings();
+  const { width: w, height: h } = original;
+  const cols = Math.ceil(w / block), rows = Math.ceil(h / block);
+  const levels = 1 << bits;
+  $('#block-label').textContent = block === 1 ? '元のまま（1画素ずつ）' : `${block}×${block}画素を1画素に`;
+  $('#bits-label').textContent = `${bits} bit ＝ ${levels}階調`;
+  const inch = +$('#inch').value;
+  $('#ppi').textContent = inch > 0 ? `約 ${num(Math.round(cols / inch))} ppi` : '横幅を入力してください';
 
-            ctx.clearRect(0, 0, canvas.width, canvas.height);
-            ctx.drawImage(originalImage, 0, 0, canvas.width, canvas.height);
+  const channels = gray ? 1 : 3;
+  const colorCount = levels ** channels;
+  $('#colors').textContent = gray ? `${num(colorCount)}通りの明るさ` : `${levels}×${levels}×${levels} ＝ ${num(colorCount)}色`;
 
-            let imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
-            let data = imageData.data;
+  const steps = [...new Set(quantTable(bits))];
+  const names = gray ? [['明るさ', [1, 1, 1]]] : [['R 赤', [1, 0, 0]], ['G 緑', [0, 1, 0]], ['B 青', [0, 0, 1]]];
+  $('#bars').innerHTML = names.map(([name, m]) =>
+    `<div>${name}<div class="bar">${steps.map(v => `<i style="background:rgb(${m.map(x => x * v)})"></i>`).join('')}</div></div>`).join('');
 
-            // モザイク（標本化）処理
-            const blockSize = parseInt(resolutionSlider.value);
-            const w = canvas.width;
-            
-            // ppiの計算と表示
-            let ppiValue = 0;
-            if (blockSize > 0) {
-                const effectivePixels = w / blockSize;
-                ppiValue = Math.round(effectivePixels / ASSUMED_PRINT_WIDTH_INCH);
-            }
+  const row = (label, a, b) => `<tr><td>${label}</td><td>${a}</td><td>${b}</td></tr>`;
+  $('#stats').innerHTML =
+    row('画素数（横×縦）', `${num(w)}×${num(h)}`, `${num(cols)}×${num(rows)}`) +
+    row('総画素数', num(w * h), num(cols * rows)) +
+    row('1画素のビット数', 24, bits * channels) +
+    row('データ量', bytes(w * h * 24), bytes(cols * rows * bits * channels));
+}
 
-            // 表示の更新
-            resolutionValuePixel.textContent = `${blockSize}ピクセル / 1ドット`;
-            resolutionValuePpi.textContent = `約 ${ppiValue} ppi`;
+// ---------- 表示サイズ ----------
+function fit() {
+  if (!original) return;
+  const { width: w, height: h } = original;
+  const comparing = !$('#before').hidden;
+  const total = $('#views').clientWidth;
+  const narrow = window.innerWidth <= 860;
+  const maxH = narrow ? Math.max(180, window.innerHeight * 0.34) : Math.max(260, window.innerHeight - 340);
+  let scale = Math.min(total / w, maxH / h);
+  let stacked = false;
+  if (comparing) {
+    // 横並びと縦並びのうち、大きく表示できる方を選ぶ
+    const row = Math.min((total - 8) / 2 / w, maxH / h);
+    const column = Math.min(total / w, (maxH - 30) / 2 / h);
+    stacked = column > row;
+    scale = Math.max(row, column);
+  }
+  $('#views').style.flexDirection = stacked ? 'column' : 'row';
+  for (const c of [source, output]) {
+    c.style.width = `${Math.floor(w * scale)}px`;
+    c.style.height = `${Math.floor(h * scale)}px`;
+  }
+}
 
+// ---------- 画素を調べる ----------
+function inspect(x, y) {
+  lastPos = { x, y };
+  const p = (y * output.width + x) * 4;
+  const [r, g, b] = octx.getImageData(x, y, 1, 1).data;   // 画面に表示している色
+  const { bits } = settings();
+  const code = (v) => (v >> (8 - bits)).toString(2).padStart(bits, '0');
+  const hex = '#' + [r, g, b].map(v => v.toString(16).padStart(2, '0')).join('').toUpperCase();
+  zctx.clearRect(0, 0, 135, 135);
+  zctx.imageSmoothingEnabled = false;
+  zctx.drawImage(output, x - 4, y - 4, 9, 9, 0, 0, 135, 135);
+  zctx.lineWidth = 2;
+  zctx.strokeStyle = (r + g + b > 380) ? '#000' : '#fff';
+  zctx.strokeRect(60, 60, 15, 15);
+  $('#pixel-info').innerHTML =
+    `座標 (${x}, ${y})${pinned ? '　📌固定中' : ''}<br>` +
+    `<span class="swatch" style="background:${hex}"></span><b>${hex}</b><br>` +
+    `RGB (${r}, ${g}, ${b})<br>CMY (${255 - r}, ${255 - g}, ${255 - b})<br>` +
+    `2進数 R:${code(r)} G:${code(g)} B:${code(b)}`;
+}
 
-            if (blockSize > 1) {
-                for (let y = 0; y < canvas.height; y += blockSize) {
-                    for (let x = 0; x < canvas.width; x += blockSize) {
-                        const index = (y * canvas.width + x) * 4;
-                        const r = data[index];
-                        const g = data[index + 1];
-                        const b = data[index + 2];
-                        const a = data[index + 3];
+function pointerPos(e) {
+  const rect = output.getBoundingClientRect();
+  const clamp = (v, max) => Math.min(max - 1, Math.max(0, Math.floor(v)));
+  return {
+    x: clamp((e.clientX - rect.left) * output.width / rect.width, output.width),
+    y: clamp((e.clientY - rect.top) * output.height / rect.height, output.height),
+  };
+}
+output.addEventListener('pointermove', (e) => { if (!pinned) { const { x, y } = pointerPos(e); inspect(x, y); } });
+output.addEventListener('click', (e) => {
+  const pos = pointerPos(e);
+  pinned = pinned ? null : pos;
+  inspect(pos.x, pos.y);
+});
 
-                        for (let j = 0; j < blockSize; j++) {
-                            for (let i = 0; i < blockSize; i++) {
-                                const currentX = x + i;
-                                const currentY = y + j;
-                                if (currentX < canvas.width && currentY < canvas.height) {
-                                    const fillIndex = (currentY * canvas.width + currentX) * 4;
-                                    data[fillIndex] = r;
-                                    data[fillIndex + 1] = g;
-                                    data[fillIndex + 2] = b;
-                                    data[fillIndex + 3] = a;
-                                }
-                            }
-                        }
-                    }
-                }
-            }
+// ---------- 混色 ----------
+const mix = { mode: 'add', values: [255, 255, 255] };
+const MIX = {
+  add: { bg: '#000', op: 'lighter', names: ['R 赤', 'G 緑', 'B 青'], color: (i, v) => [0, 1, 2].map(k => k === i ? v : 0) },
+  sub: { bg: '#fff', op: 'multiply', names: ['C シアン', 'M マゼンタ', 'Y イエロー'], color: (i, v) => [0, 1, 2].map(k => k === i ? 255 - v : 255) },
+};
+function drawMixer() {
+  const def = MIX[mix.mode];
+  const g = $('#mixer').getContext('2d');
+  g.globalCompositeOperation = 'source-over';
+  g.fillStyle = def.bg;
+  g.fillRect(0, 0, 560, 520);
+  g.globalCompositeOperation = def.op;
+  [[280, 190], [200, 330], [360, 330]].forEach(([x, y], i) => {
+    g.fillStyle = `rgb(${def.color(i, mix.values[i])})`;
+    g.beginPath(); g.arc(x, y, 160, 0, Math.PI * 2); g.fill();
+  });
+  const rgb = mix.values.map(v => mix.mode === 'add' ? v : 255 - v);
+  $('#mix-result').innerHTML = `中央の色 <span class="swatch" style="background:rgb(${rgb})"></span>RGB (${rgb.join(', ')})`;
+}
+function buildMixer() {
+  $('#mix-sliders').innerHTML = MIX[mix.mode].names.map((n, i) =>
+    `<label class="mix-row">${n}<input type="range" min="0" max="255" value="${mix.values[i]}" data-i="${i}"><output>${mix.values[i]}</output></label>`).join('');
+  drawMixer();
+}
+$('#mix-sliders').addEventListener('input', (e) => {
+  mix.values[e.target.dataset.i] = +e.target.value;
+  e.target.nextElementSibling.textContent = e.target.value;
+  drawMixer();
+});
 
-            // グレースケール、量子化処理 (維持)
-            const isGrayscale = grayscaleSwitch.checked;
-            if (isGrayscale) {
-                for (let i = 0; i < data.length; i += 4) {
-                    const avg = 0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2];
-                    data[i] = avg; data[i + 1] = avg; data[i + 2] = avg;
-                }
-            }
-            const bits = parseInt(colorBitSlider.value);
-            const levels = 1 << bits;
-            const step = 256 / levels;
-            const halfStep = step / 2;
-            colorBitValueDisplay.textContent = `${bits} bit (${isGrayscale ? '白黒' : 'RGB'} ${levels}階調)`;
-            for (let i = 0; i < data.length; i += 4) {
-                data[i]     = Math.floor(Math.floor(data[i] / step) * step + halfStep);
-                data[i + 1] = Math.floor(Math.floor(data[i + 1] / step) * step + halfStep);
-                data[i + 2] = Math.floor(Math.floor(data[i + 2] / step) * step + halfStep);
-                data[i] = Math.min(255, Math.max(0, data[i]));
-                data[i+1] = Math.min(255, Math.max(0, data[i+1]));
-                data[i+2] = Math.min(255, Math.max(0, data[i+2]));
-            }
-            
-            ctx.putImageData(imageData, 0, 0);
-            currentImageData = imageData;
-        }
+// ---------- 操作 ----------
+function press(buttons, active) { buttons.forEach(b => b.setAttribute('aria-pressed', b === active)); }
+function schedule() {
+  if (queued) return;
+  queued = true;
+  requestAnimationFrame(() => { queued = false; render(); });
+}
 
-        // -----------------------------------------------------------
-        // 3. イベントリスナーとボタン処理 (維持)
-        // -----------------------------------------------------------
-        resolutionSlider.addEventListener('input', applyFilters);
-        colorBitSlider.addEventListener('input', applyFilters);
-        grayscaleSwitch.addEventListener('change', applyFilters);
-        
-        function resetApp() {
-            originalImage = null; currentImageData = null; ctx.clearRect(0, 0, canvas.width, canvas.height); canvas.width = 0; canvas.height = 0;
-            resolutionSlider.value = 1; colorBitSlider.value = 8; grayscaleSwitch.checked = false;
-            controlsContainer.style.display = 'none'; dropArea.style.display = 'flex'; magnifier.style.display = 'none';
-            resolutionValuePixel.textContent = `1ピクセル / 1ドット`;
-            resolutionValuePpi.textContent = `約 0 ppi`;
-        }
-        function downloadImage() {
-             if (!originalImage) { alert('画像をドロップしてからダウンロードしてください。'); return; }
-             const dataURL = canvas.toDataURL('image/png');
-             const a = document.createElement('a'); a.href = dataURL;
-             const res = resolutionSlider.value;
-             const bits = colorBitSlider.value;
-             const gray = grayscaleSwitch.checked ? 'GRAY' : 'RGB';
-             a.download = `digital_image_res-${res}px_bit-${bits}_${gray}.png`;
-             document.body.appendChild(a); a.click(); document.body.removeChild(a);
-        }
-        resetButton.addEventListener('click', resetApp);
-        downloadButton.addEventListener('click', downloadImage);
+$('#file').addEventListener('change', (e) => { loadFile(e.target.files[0]); e.target.value = ''; });
+$('#open').onclick = () => $('#file').click();
+$$('[data-sample]').forEach(b => b.onclick = () => makeSample(b.dataset.sample));
+['#block', '#bits', '#gray', '#method'].forEach(s => $(s).addEventListener('input', schedule));
+$('#inch').addEventListener('input', () => { if (original) updateText(); });
 
-        // -----------------------------------------------------------
-        // 4. ピクセル情報表示 (維持)
-        // -----------------------------------------------------------
-        canvas.addEventListener('mousemove', (e) => {
-            if (!originalImage || !currentImageData) { magnifier.style.display = 'none'; return; }
-            const rect = canvas.getBoundingClientRect();
-            const mouseX = e.clientX - rect.left;
-            const mouseY = e.clientY - rect.top;
-            const canvasX = Math.floor(mouseX * (canvas.width / rect.width));
-            const canvasY = Math.floor(mouseY * (canvas.height / rect.height));
+$$('[data-tab]').forEach(b => b.onclick = () => {
+  press($$('[data-tab]'), b);
+  $$('[data-panel]').forEach(p => p.hidden = p.dataset.panel !== b.dataset.tab);
+});
+$$('[data-ch]').forEach(b => b.onclick = () => {
+  press($$('[data-ch]'), b);
+  channel = b.dataset.ch;
+  drawOutput();
+  if (lastPos) inspect(lastPos.x, lastPos.y);
+});
+$$('[data-mix]').forEach(b => b.onclick = () => { press($$('[data-mix]'), b); mix.mode = b.dataset.mix; buildMixer(); });
 
-            if (canvasX < 0 || canvasX >= canvas.width || canvasY < 0 || canvasY >= canvas.height) { magnifier.style.display = 'none'; return; }
-            magnifier.style.left = `${e.clientX + 20}px`; magnifier.style.top = `${e.clientY + 20}px`; magnifier.style.display = 'block';
+$('#compare').onclick = () => {
+  const show = $('#before').hidden;
+  $('#before').hidden = !show;
+  $('#compare').setAttribute('aria-pressed', show);
+  fit();
+};
+$('#reset').onclick = () => {
+  $('#block').value = 1; $('#bits').value = 8; $('#gray').checked = false; $('#method').value = 'center'; $('#inch').value = 6;
+  channel = 'all'; pinned = null; press($$('[data-ch]'), $('[data-ch=all]'));
+  render();
+};
+$('#download').onclick = () => {
+  const { block, bits, gray } = settings();
+  output.toBlob((blob) => {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `digital_image_res-${block}px_bit-${bits}_${gray ? 'GRAY' : 'RGB'}${channel === 'all' ? '' : '_' + channel.toUpperCase()}.png`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  });
+};
 
-            const zoomLevel = 5;
-            const magWidth = magnifiedCanvas.width;
-            const magHeight = magnifiedCanvas.height;
-            const magHalfWidth = magWidth / 2 / zoomLevel;
-            const magHalfHeight = magHeight / 2 / zoomLevel;
-            
-            const srcX = Math.max(0, canvasX - Math.floor(magHalfWidth));
-            const srcY = Math.max(0, canvasY - Math.floor(magHalfHeight));
-            const srcWidth = Math.min(canvas.width - srcX, Math.ceil(magWidth / zoomLevel));
-            const srcHeight = Math.min(canvas.height - srcY, Math.ceil(magHeight / zoomLevel));
+// ページのどこにドロップしても、貼り付けても読み込める
+addEventListener('dragover', (e) => { e.preventDefault(); document.body.classList.add('dragging'); });
+addEventListener('dragleave', (e) => { if (!e.relatedTarget) document.body.classList.remove('dragging'); });
+addEventListener('drop', (e) => { e.preventDefault(); document.body.classList.remove('dragging'); loadFile(e.dataTransfer.files[0]); });
+addEventListener('paste', (e) => loadFile(e.clipboardData.files[0]));
+addEventListener('resize', fit);
 
-            magCtx.imageSmoothingEnabled = false;
-            magCtx.clearRect(0, 0, magWidth, magHeight);
-            magCtx.drawImage( canvas, srcX, srcY, srcWidth, srcHeight, 0, 0, magWidth, magHeight );
-
-            const pixelDataIndex = (canvasY * canvas.width + canvasX) * 4;
-            const r = currentImageData.data[pixelDataIndex];
-            const g = currentImageData.data[pixelDataIndex + 1];
-            const b = currentImageData.data[pixelDataIndex + 2];
-
-            magCoords.textContent = `(${canvasX}, ${canvasY})`;
-            magRgb.textContent = `RGB(${r}, ${g}, ${b})`;
-            magHex.textContent = `#${r.toString(16).padStart(2, '0')}${g.toString(16).padStart(2, '0')}${b.toString(16).padStart(2, '0')}`.toUpperCase();
-            magColorBox.style.backgroundColor = `rgb(${r}, ${g}, ${b})`;
-        });
-
-        canvas.addEventListener('mouseleave', () => { magnifier.style.display = 'none'; });
-
-    </script>
+buildMixer();
+</script>
 </body>
 </html>
